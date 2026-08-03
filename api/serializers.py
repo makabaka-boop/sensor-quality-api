@@ -99,12 +99,17 @@ class InspectionItemValueSerializer(serializers.ModelSerializer):
 
 
 class InspectionItemValueCreateSerializer(serializers.ModelSerializer):
+    # 显式声明可写字段（保持接口契约字段名 inspection_item_id 不变）
+    inspection_item_id = serializers.PrimaryKeyRelatedField(
+        source='inspection_item', queryset=InspectionItem.objects.all()
+    )
+
     class Meta:
         model = InspectionItemValue
         fields = ['inspection_item_id', 'numeric_value', 'boolean_value', 'text_value']
 
     def validate(self, attrs):
-        inspection_item = InspectionItem.objects.get(id=attrs['inspection_item_id'])
+        inspection_item = attrs['inspection_item']
         value_type = inspection_item.value_type
 
         if value_type == InspectionItem.ValueType.NUMERIC and attrs.get('numeric_value') is None:
@@ -133,6 +138,10 @@ class InspectionRecordSerializer(serializers.ModelSerializer):
 
 
 class InspectionRecordCreateSerializer(serializers.ModelSerializer):
+    # 显式声明可写字段（保持接口契约字段名 monitoring_point_id 不变）
+    monitoring_point_id = serializers.PrimaryKeyRelatedField(
+        source='monitoring_point', queryset=MonitoringPoint.objects.all()
+    )
     item_values = InspectionItemValueCreateSerializer(many=True, required=True)
 
     class Meta:
@@ -143,7 +152,7 @@ class InspectionRecordCreateSerializer(serializers.ModelSerializer):
         if not value:
             raise serializers.ValidationError('至少需要填写一个传感指标')
 
-        item_ids = [v['inspection_item_id'] for v in value]
+        item_ids = [v['inspection_item'].id for v in value]
         if len(item_ids) != len(set(item_ids)):
             raise serializers.ValidationError('存在重复的传感指标')
 
@@ -155,7 +164,7 @@ class InspectionRecordCreateSerializer(serializers.ModelSerializer):
         record = InspectionRecord.objects.create(**validated_data)
 
         for item_value_data in item_values_data:
-            inspection_item = InspectionItem.objects.get(id=item_value_data['inspection_item_id'])
+            inspection_item = item_value_data['inspection_item']
             is_abnormal = False
 
             if inspection_item.value_type == InspectionItem.ValueType.NUMERIC:
@@ -188,6 +197,10 @@ class CalibrationRecordSerializer(serializers.ModelSerializer):
 
 
 class CalibrationRecordCreateSerializer(serializers.ModelSerializer):
+    monitoring_point_id = serializers.PrimaryKeyRelatedField(
+        source='monitoring_point', queryset=MonitoringPoint.objects.all()
+    )
+
     class Meta:
         model = CalibrationRecord
         fields = ['monitoring_point_id', 'calibration_medium', 'calibration_amount', 'calibration_time', 'remarks']
@@ -214,6 +227,10 @@ class MaintenanceRecordSerializer(serializers.ModelSerializer):
 
 
 class MaintenanceRecordCreateSerializer(serializers.ModelSerializer):
+    monitoring_point_id = serializers.PrimaryKeyRelatedField(
+        source='monitoring_point', queryset=MonitoringPoint.objects.all()
+    )
+
     class Meta:
         model = MaintenanceRecord
         fields = ['monitoring_point_id', 'maintenance_type', 'maintenance_time', 'duration_minutes', 'reagent_used', 'remarks']
@@ -267,6 +284,14 @@ class IncidentSerializer(serializers.ModelSerializer):
 
 
 class IncidentCreateSerializer(serializers.ModelSerializer):
+    monitoring_point_id = serializers.PrimaryKeyRelatedField(
+        source='monitoring_point', queryset=MonitoringPoint.objects.all()
+    )
+    inspection_record_id = serializers.PrimaryKeyRelatedField(
+        source='inspection_record', queryset=InspectionRecord.objects.all(),
+        required=False, allow_null=True
+    )
+
     class Meta:
         model = Incident
         fields = [
@@ -281,6 +306,9 @@ class IncidentCreateSerializer(serializers.ModelSerializer):
 
 class IncidentStatusUpdateSerializer(serializers.ModelSerializer):
     comment = serializers.CharField(required=False, allow_blank=True)
+    handler_id = serializers.PrimaryKeyRelatedField(
+        source='handler', queryset=User.objects.all(), required=False, allow_null=True
+    )
 
     class Meta:
         model = Incident
@@ -323,6 +351,9 @@ class HealthScoreConfigSerializer(serializers.ModelSerializer):
 
 
 class HealthScoreInspectionItemSerializer(serializers.ModelSerializer):
+    inspection_item_id = serializers.PrimaryKeyRelatedField(
+        source='inspection_item', queryset=InspectionItem.objects.all()
+    )
     inspection_item_code = serializers.CharField(source='inspection_item.code', read_only=True)
     inspection_item_name = serializers.CharField(source='inspection_item.name', read_only=True)
 
