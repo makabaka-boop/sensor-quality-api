@@ -88,7 +88,7 @@ class InspectionItemSerializer(serializers.ModelSerializer):
 class InspectionItemValueSerializer(serializers.ModelSerializer):
     inspection_item_code = serializers.CharField(source='inspection_item.code', read_only=True)
     inspection_item_name = serializers.CharField(source='inspection_item.name', read_only=True)
-    display_value = serializers.CharField(read_only=True)
+    display_value = serializers.CharField(source='get_display_value', read_only=True)
 
     class Meta:
         model = InspectionItemValue
@@ -99,6 +99,8 @@ class InspectionItemValueSerializer(serializers.ModelSerializer):
 
 
 class InspectionItemValueCreateSerializer(serializers.ModelSerializer):
+    inspection_item_id = serializers.IntegerField()
+
     class Meta:
         model = InspectionItemValue
         fields = ['inspection_item_id', 'numeric_value', 'boolean_value', 'text_value']
@@ -133,6 +135,7 @@ class InspectionRecordSerializer(serializers.ModelSerializer):
 
 
 class InspectionRecordCreateSerializer(serializers.ModelSerializer):
+    monitoring_point_id = serializers.IntegerField()
     item_values = InspectionItemValueCreateSerializer(many=True, required=True)
 
     class Meta:
@@ -188,6 +191,8 @@ class CalibrationRecordSerializer(serializers.ModelSerializer):
 
 
 class CalibrationRecordCreateSerializer(serializers.ModelSerializer):
+    monitoring_point_id = serializers.IntegerField()
+
     class Meta:
         model = CalibrationRecord
         fields = ['monitoring_point_id', 'calibration_medium', 'calibration_amount', 'calibration_time', 'remarks']
@@ -214,6 +219,8 @@ class MaintenanceRecordSerializer(serializers.ModelSerializer):
 
 
 class MaintenanceRecordCreateSerializer(serializers.ModelSerializer):
+    monitoring_point_id = serializers.IntegerField()
+
     class Meta:
         model = MaintenanceRecord
         fields = ['monitoring_point_id', 'maintenance_type', 'maintenance_time', 'duration_minutes', 'reagent_used', 'remarks']
@@ -267,6 +274,8 @@ class IncidentSerializer(serializers.ModelSerializer):
 
 
 class IncidentCreateSerializer(serializers.ModelSerializer):
+    monitoring_point_id = serializers.IntegerField()
+
     class Meta:
         model = Incident
         fields = [
@@ -280,11 +289,22 @@ class IncidentCreateSerializer(serializers.ModelSerializer):
 
 
 class IncidentStatusUpdateSerializer(serializers.ModelSerializer):
+    handler_id = serializers.IntegerField(required=False, allow_null=True)
     comment = serializers.CharField(required=False, allow_blank=True)
 
     class Meta:
         model = Incident
         fields = ['status', 'handler_id', 'resolution', 'comment']
+
+    def validate(self, attrs):
+        new_status = attrs.get('status', getattr(self.instance, 'status', None))
+        if new_status in [Incident.Status.RESOLVED, Incident.Status.CLOSED]:
+            resolution = attrs.get('resolution')
+            if resolution is None and self.instance:
+                resolution = self.instance.resolution
+            if not resolution:
+                raise serializers.ValidationError('解决状态必须填写处理方案')
+        return attrs
 
     def update(self, instance, validated_data):
         comment = validated_data.pop('comment', '')
@@ -292,8 +312,6 @@ class IncidentStatusUpdateSerializer(serializers.ModelSerializer):
         new_status = validated_data.get('status', old_status)
 
         if new_status in [Incident.Status.RESOLVED, Incident.Status.CLOSED]:
-            if not validated_data.get('resolution'):
-                raise serializers.ValidationError('解决状态必须填写处理方案')
             validated_data['resolved_time'] = timezone.now()
 
         instance = super().update(instance, validated_data)
