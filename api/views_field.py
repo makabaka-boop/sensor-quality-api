@@ -170,7 +170,7 @@ class CalibrationRecordViewSet(viewsets.ModelViewSet):
             queryset = queryset.filter(monitoring_point_id=monitoring_point_id)
 
         from django.db.models import Sum, Count
-        summary = queryset.values('monitoring_point_id', 'monitoring_point__code', 'monitoring_point__name').annotate(
+        summary = queryset.order_by().values('monitoring_point_id', 'monitoring_point__code', 'monitoring_point__name').annotate(
             total_amount=Sum('calibration_amount'),
             record_count=Count('id'),
             calibration_mediums=Count('calibration_medium', distinct=True)

@@ -42,10 +42,12 @@ class IsAdminOrReadOnly(permissions.BasePermission):
 
 
 class CanSubmitRecords(permissions.BasePermission):
-    """可提交和查看原始记录：仅平台配置员和数据采集员"""
+    """可提交原始记录：平台配置员和数据采集员可写入，所有登录用户只读"""
     def has_permission(self, request, view):
         if not request.user or not request.user.is_authenticated:
             return False
+        if request.method in permissions.SAFE_METHODS:
+            return True
         return request.user.role in [User.Role.ADMIN, User.Role.FIELD_WORKER]
 
 
